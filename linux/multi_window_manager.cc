@@ -120,6 +120,24 @@ std::string MultiWindowManager::Create(FlValue* args) {
   }
 
   ObserveWindowClose(window_id, window);
+
+  // Intercept delete-event on sub-windows to hide instead of destroying
+  // GtkWindow/FlView, avoiding Flutter Linux embedder implicit-view removal
+  // and EGL context corruption when a secondary FlView is disposed.
+  g_signal_connect_data(
+      GTK_WIDGET(window), "delete-event",
+      G_CALLBACK(+[](GtkWidget* widget, GdkEvent* /*event*/,
+                     gpointer arg) -> gboolean {
+        auto* window_id_ptr = static_cast<std::string*>(arg);
+        gtk_widget_hide(widget);
+        MultiWindowManager::Instance()->NotifyWindowHidden(*window_id_ptr);
+        return TRUE;
+      }),
+      new std::string(window_id),
+      +[](gpointer arg, GClosure* /*closure*/) {
+        delete static_cast<std::string*>(arg);
+      },
+      GConnectFlags(0));
   // Register plugin
   g_autoptr(FlPluginRegistrar) desktop_multi_window_registrar =
       fl_plugin_registry_get_registrar_for_plugin(FL_PLUGIN_REGISTRY(fl_view),
@@ -220,6 +238,16 @@ void MultiWindowManager::NotifyWindowsChanged() {
 
   for (const auto& pair : windows_) {
     pair.second->NotifyWindowEvent("onWindowsChanged", data);
+  }
+}
+
+void MultiWindowManager::NotifyWindowHidden(const std::string& window_id) {
+  g_autoptr(FlValue) data = fl_value_new_map();
+  fl_value_set_string_take(data, "windowId",
+                           fl_value_new_string(window_id.c_str()));
+
+  for (const auto& pair : windows_) {
+    pair.second->NotifyWindowEvent("onWindowHidden", data);
   }
 }
 

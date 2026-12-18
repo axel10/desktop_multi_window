@@ -17,6 +17,14 @@ Stream<void> get onWindowsChanged => _windowEvent.map((call) {
       return null;
     }).where((event) => event != null);
 
+/// A listenable that notifies when a sub-window is hidden on close.
+Stream<String> get onWindowHidden => _windowEvent
+    .where((call) =>
+        call.method == 'onWindowHidden' &&
+        call.arguments is Map &&
+        (call.arguments as Map)['windowId'] is String)
+    .map((call) => (call.arguments as Map)['windowId'] as String);
+
 /// The [WindowController] instance that is used to control this window.
 class WindowController {
   WindowController._(this.windowId, this.arguments)

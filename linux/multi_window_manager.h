@@ -34,6 +34,8 @@ class MultiWindowManager
 
   void RemoveWindow(const std::string& window_id);
 
+  void NotifyWindowHidden(const std::string& window_id);
+
  private:
 
   void ObserveWindowClose(const std::string& window_id,
